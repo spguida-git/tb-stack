@@ -4,22 +4,23 @@
 const MULT_GUARDIA_ESP_NORMAL = 12.96;
 const MULT_BESTIA_MONSTRUO = 13.96;
 
+// ORDEN REAL PARA EL ALGORITMO DE CASCADA (Por bloques: S8 -> G8 -> S9 -> G9)
 const jerarquiaTropas = [
     { nombre: "S8 LANCERO",   saludBase: 9180,   slots: 1,  esBestia: false },
     { nombre: "S8 ARQUERO",   saludBase: 9180,   slots: 1,  esBestia: false },
+    { nombre: "S8 CABALLO",   saludBase: 18360,  slots: 2,  esBestia: false },
+    { nombre: "S8 VOLADORA",  saludBase: 183600, slots: 20, esBestia: true },
     { nombre: "G8 LANCERO",   saludBase: 9180,   slots: 1,  esBestia: false },
     { nombre: "G8 ARQUERO",   saludBase: 9180,   slots: 1,  esBestia: false },
+    { nombre: "G8 CABALLO",   saludBase: 18360,  slots: 2,  esBestia: false },
+    { nombre: "G8 VOLADORA",  saludBase: 183600, slots: 20, esBestia: false },
     { nombre: "S9 LANCERO",   saludBase: 16530,  slots: 1,  esBestia: false },
     { nombre: "S9 ARQUERO",   saludBase: 16530,  slots: 1,  esBestia: false },
+    { nombre: "S9 CABALLO",   saludBase: 33060,  slots: 2,  esBestia: false },
+    { nombre: "S9 VOLADORA",  saludBase: 330600, slots: 20, esBestia: true },
     { nombre: "G9 LANCERO",   saludBase: 16530,  slots: 1,  esBestia: false },
     { nombre: "G9 ARQUERO",   saludBase: 16530,  slots: 1,  esBestia: false },
-    { nombre: "S8 CABALLO",   saludBase: 18360,  slots: 2,  esBestia: false },
-    { nombre: "G8 CABALLO",   saludBase: 18360,  slots: 2,  esBestia: false },
-    { nombre: "S9 CABALLO",   saludBase: 33060,  slots: 2,  esBestia: false },
     { nombre: "G9 CABALLO",   saludBase: 33060,  slots: 2,  esBestia: false },
-    { nombre: "S8 VOLADORA",  saludBase: 183600, slots: 20, esBestia: true },
-    { nombre: "G8 VOLADORA",  saludBase: 183600, slots: 20, esBestia: false },
-    { nombre: "S9 VOLADORA",  saludBase: 330600, slots: 20, esBestia: true },
     { nombre: "G9 VOLADORA",  saludBase: 330600, slots: 20, esBestia: false }
 ];
 
@@ -81,7 +82,6 @@ function generarTropas(liderazgo) {
 function generarMonstruos(dominio, techoSaludG9) {
     if (dominio <= 0) return { m9: 0, m8: 0, m7: [0,0,0,0] };
 
-    // 1. Calcular límites máximos en cascada
     const maxSaludM7 = techoSaludG9 * 0.99;
     const maxM7Viento = Math.floor(maxSaludM7 / (930000 * MULT_BESTIA_MONSTRUO));
     
@@ -94,7 +94,6 @@ function generarMonstruos(dominio, techoSaludG9) {
     let qM9 = maxM9;
     let qM8 = maxM8;
     
-    // Verificar que el dominio alcance
     let reqDom = (qM9 * 214) + (qM8 * 214);
     while (reqDom > dominio) {
         if (qM9 > 0) qM9--;
@@ -105,10 +104,8 @@ function generarMonstruos(dominio, techoSaludG9) {
 
     let remDominio = dominio - reqDom;
     
-    // 2. Calcular la salud del M8 actual para usarla como objetivo
     const saludM8 = 2010000 * qM8 * MULT_BESTIA_MONSTRUO;
     
-    // 3. Calcular el MÍNIMO de cada M7 para superar al M8
     const minM7 = [
         Math.ceil(saludM8 / (930000 * MULT_BESTIA_MONSTRUO)),
         Math.ceil(saludM8 / (900000 * MULT_BESTIA_MONSTRUO)),
@@ -119,14 +116,12 @@ function generarMonstruos(dominio, techoSaludG9) {
     const costsM7 = [45, 44, 43, 42];
     let qM7 = [0, 0, 0, 0];
     
-    // 4. Llenar secuencialmente
     for (let i = 0; i < 4; i++) {
         const maxPosible = Math.floor(remDominio / costsM7[i]);
         qM7[i] = Math.min(minM7[i], maxPosible);
         remDominio -= qM7[i] * costsM7[i];
     }
     
-    // 5. Repartir sobrante
     if (remDominio > 0) {
         let added = true;
         while (added) {
@@ -145,7 +140,7 @@ function generarMonstruos(dominio, techoSaludG9) {
 }
 
 // ==========================================
-// TRADUCCIONES
+// TRADUCCIONES Y ESTILOS
 // ==========================================
 function traducirTexto(texto, lang) {
     if (lang !== 'en') return texto;
@@ -179,14 +174,12 @@ function renderizarResultados(tropasRes, monstruosRes) {
     const container = document.getElementById('contenido-resultados');
     let html = '<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">';
 
-    // --- COLUMNA DE TROPAS ---
     html += '<div class="space-y-2">';
     
-    // Función auxiliar para crear una fila
     const crearFila = (nombre, cantidad) => {
         if (cantidad <= 0) return '';
         const nombreTrad = traducirTexto(nombre, currentLang);
-        const partes = nombreTrad.split(' '); // Ej: ["S8", "LANCERO"]
+        const partes = nombreTrad.split(' ');
         const tier = partes[0];
         const tipo = partes.slice(1).join(' ');
         
@@ -201,23 +194,23 @@ function renderizarResultados(tropasRes, monstruosRes) {
         `;
     };
 
-    const ordenTropas = [
+    // ORDEN VISUAL SOLICITADO PARA LA WEB (Agrupado por tipo)
+    const ordenVisualTropas = [
         "S8 LANCERO", "S8 ARQUERO", "G8 LANCERO", "G8 ARQUERO",
         "S9 LANCERO", "S9 ARQUERO", "G9 LANCERO", "G9 ARQUERO",
         "S8 CABALLO", "G8 CABALLO", "S9 CABALLO", "G9 CABALLO",
         "S8 VOLADORA", "G8 VOLADORA", "S9 VOLADORA", "G9 VOLADORA"
     ];
     
-    ordenTropas.forEach(t => { html += crearFila(t, tropasRes[t] || 0); });
+    ordenVisualTropas.forEach(t => { html += crearFila(t, tropasRes[t] || 0); });
     html += '</div>';
 
-    // --- COLUMNA DE MONSTRUOS ---
     html += '<div class="space-y-2">';
     
     const crearFilaMonstruo = (nombre, cantidad) => {
         if (cantidad <= 0) return '';
         const nombreTrad = traducirTexto(nombre, currentLang);
-        const partes = nombreTrad.split(' '); // Ej: ["M9", "KRAKEN"]
+        const partes = nombreTrad.split(' ');
         const tier = partes[0];
         const tipo = partes.slice(1).join(' ');
         
@@ -232,11 +225,8 @@ function renderizarResultados(tropasRes, monstruosRes) {
         `;
     };
 
-    // Monstruos Nivel 9
     monstersDB[9].forEach(m => { html += crearFilaMonstruo(m[0], monstruosRes.m9); });
-    // Monstruos Nivel 8
     monstersDB[8].forEach(m => { html += crearFilaMonstruo(m[0], monstruosRes.m8); });
-    // Monstruos Nivel 7
     monstersDB[7].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m7[i]); });
     
     html += '</div>';
@@ -264,7 +254,6 @@ function generarStack() {
     renderizarResultados(tropasRes, monstruosRes);
     
     document.getElementById('resultados').classList.remove('hidden');
-    // Scroll suave hacia los resultados
     document.getElementById('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -277,8 +266,7 @@ const translations = {
         leadership_label: "Liderazgo", 
         dominance_label: "Dominio", 
         calculate_button: "Calcular Ejército", 
-        troops_header: "Tus Tropas", 
-        monsters_header: "Tus Monstruos",
+        results_header: "Tu Ejército",
         disclaimer: "Nota: Calculadora optimizada exclusivamente para tropas T8, T9 y monstruos de Nivel 7, 8 y 9.",
         summary_title: "¿Cómo funciona el Stacking?",
         summary_text: "El juego ataca al escuadrón con la mayor cantidad de salud total. Para proteger tus tropas más fuertes y hacer que las más débiles absorban el daño primero, esta calculadora ajusta las cantidades matemáticamente para forzar un orden de muerte específico. Además, optimiza los monstruos usando la salud de tu G9 Voladora como techo máximo para garantizar que mueran en el orden correcto (M7 > M8 > M9) antes de afectar a tus tropas."
@@ -288,8 +276,7 @@ const translations = {
         leadership_label: "Leadership", 
         dominance_label: "Dominance", 
         calculate_button: "Calculate Army", 
-        troops_header: "Your Troops", 
-        monsters_header: "Your Monsters",
+        results_header: "Your Army",
         disclaimer: "Note: Calculator optimized exclusively for T8, T9 troops, and Level 7, 8, and 9 monsters.",
         summary_title: "How does Stacking work?",
         summary_text: "The game targets the squad with the highest total health. To protect your strongest troops and let weaker ones absorb the damage first, this calculator mathematically adjusts quantities to force a specific death order. It also optimizes monsters by using your G9 Flyer's health as the maximum cap to ensure they die in the correct order (M7 > M8 > M9) before affecting your troops."
@@ -305,7 +292,6 @@ function applyLanguage(lang) {
             el.textContent = translations[lang][key];
         }
     });
-    // Re-renderizar si los resultados están visibles
     if (!document.getElementById('resultados').classList.contains('hidden')) {
         generarStack();
     }
