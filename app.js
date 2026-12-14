@@ -126,6 +126,32 @@ function generarMonstruos(dominio, techoSaludG9) {
 }
 
 // ==========================================
+// TRADUCCIONES DE SALIDA
+// ==========================================
+function traducirTexto(texto, lang) {
+    if (lang !== 'en') return texto;
+
+    const mapa = {
+        "LANCERO": "SPEARMAN",
+        "ARQUERO": "ARCHER",
+        "CABALLO": "CAVALRY",
+        "VOLADORA": "FLYER",
+        "FENIX": "PHOENIX",
+        "DEVASTADOR": "DEVASTATOR",
+        "EMBAUCADOR": "ENCHANTER",
+        "VIENTO": "WIND",
+        "COLOSO": "COLOSSUS",
+        "ELEFANTE": "ELEPHANT"
+    };
+
+    let traducido = texto;
+    for (const [es, en] of Object.entries(mapa)) {
+        traducido = traducido.replace(new RegExp(es, 'g'), en);
+    }
+    return traducido;
+}
+
+// ==========================================
 // INTERFAZ Y FORMATEO
 // ==========================================
 function formatearSalidaTropas(res) {
@@ -140,7 +166,8 @@ function formatearSalidaTropas(res) {
     for (let i = 0; i < orden.length; i++) {
         const nombre = orden[i];
         if (res[nombre] > 0) {
-            output += `${nombre}: ${res[nombre].toLocaleString()}\n`;
+            const nombreMostrar = traducirTexto(nombre, currentLang);
+            output += `${nombreMostrar}: ${res[nombre].toLocaleString()}\n`;
         }
         if ([ "G8 ARQUERO", "G9 ARQUERO", "G8 CABALLO", "G9 CABALLO", "G8 VOLADORA" ].includes(nombre)) {
             output += "\n";
@@ -152,7 +179,8 @@ function formatearSalidaTropas(res) {
 function formatearSalidaMonstruos(res) {
     let output = "";
     for (const [nombre, cantidad] of Object.entries(res)) {
-        output += `${nombre}: ${cantidad.toLocaleString()}\n`;
+        const nombreMostrar = traducirTexto(nombre, currentLang);
+        output += `${nombreMostrar}: ${cantidad.toLocaleString()}\n`;
     }
     return output.trim();
 }
@@ -163,6 +191,10 @@ function generarStack() {
 
     if (liderazgo <= 0) {
         alert(currentLang === 'es' ? "Por favor, ingresa un Liderazgo válido." : "Please enter a valid Leadership value.");
+        return;
+    }
+    if (dominio <= 0) {
+        alert(currentLang === 'es' ? "Por favor, ingresa un Dominio válido." : "Please enter a valid Dominance value.");
         return;
     }
 
@@ -180,8 +212,28 @@ function generarStack() {
 // INTERNACIONALIZACIÓN Y TEMA
 // ==========================================
 const translations = {
-    es: { title: "Calculadora de Stacking", leadership_label: "Liderazgo", dominance_label: "Dominio", calculate_button: "Calcular Ejército", troops_header: "Tus Tropas", monsters_header: "Tus Monstruos" },
-    en: { title: "Stacking Calculator", leadership_label: "Leadership", dominance_label: "Dominance", calculate_button: "Calculate Army", troops_header: "Your Troops", monsters_header: "Your Monsters" }
+    es: { 
+        title: "Calculadora de Stacking", 
+        leadership_label: "Liderazgo", 
+        dominance_label: "Dominio", 
+        calculate_button: "Calcular Ejército", 
+        troops_header: "Tus Tropas", 
+        monsters_header: "Tus Monstruos",
+        disclaimer: "Nota: Calculadora optimizada exclusivamente para tropas T8, T9 y monstruos de Nivel 7, 8 y 9.",
+        summary_title: "¿Cómo funciona el Stacking?",
+        summary_text: "El juego ataca al escuadrón con la mayor cantidad de salud total. Para proteger tus tropas más fuertes y hacer que las más débiles absorban el daño primero, esta calculadora ajusta las cantidades matemáticamente para forzar un orden de muerte específico (S8 > G8 > S9 > G9). Además, optimiza los monstruos priorizando los M9 y M8, usando los M7 como escudo protector. Todo se calcula en múltiplos de 10 para facilitar la configuración en el juego."
+    },
+    en: { 
+        title: "Stacking Calculator", 
+        leadership_label: "Leadership", 
+        dominance_label: "Dominance", 
+        calculate_button: "Calculate Army", 
+        troops_header: "Your Troops", 
+        monsters_header: "Your Monsters",
+        disclaimer: "Note: Calculator optimized exclusively for T8, T9 troops, and Level 7, 8, and 9 monsters.",
+        summary_title: "How does Stacking work?",
+        summary_text: "The game targets the squad with the highest total health. To protect your strongest troops and let weaker ones absorb the damage first, this calculator mathematically adjusts quantities to force a specific death order (S8 > G8 > S9 > G9). It also optimizes monsters by prioritizing M9 and M8, using M7 as a protective shield. Everything is calculated in multiples of 10 to make in-game setup easier."
+    }
 };
 
 let currentLang = 'es';
@@ -193,7 +245,6 @@ function applyLanguage(lang) {
             el.textContent = translations[lang][key];
         }
     });
-    // Si ya hay resultados en pantalla, los recalculamos para que no queden en el idioma viejo
     if (!document.getElementById('resultados').classList.contains('hidden')) {
         generarStack();
     }
