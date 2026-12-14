@@ -112,7 +112,7 @@ def generar_monstruos(dominio, techo_salud_g9):
     max_salud_m8 = (max_m7_viento * 930000 * MULT_BESTIA_MONSTRUO) * 0.99
     max_m8 = int(max_salud_m8 / (2010000 * MULT_BESTIA_MONSTRUO))
     
-    max_salud_m9 = (max_m8 * 2010000 * MULT_BESTIA_MONSTRUO) * 0.99
+    max_salud_m9 = (max_m8 * 1920000 * MULT_BESTIA_MONSTRUO) * 0.99
     max_m9 = int(max_salud_m9 / (3630000 * MULT_BESTIA_MONSTRUO))
     
     q_m9 = max_m9

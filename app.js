@@ -88,7 +88,9 @@ function generarMonstruos(dominio, techoSaludG9) {
     const maxSaludM8 = (maxM7Viento * 930000 * MULT_BESTIA_MONSTRUO) * 0.99;
     const maxM8 = Math.floor(maxSaludM8 / (2010000 * MULT_BESTIA_MONSTRUO));
     
-    const maxSaludM9 = (maxM8 * 2010000 * MULT_BESTIA_MONSTRUO) * 0.99;
+    // CORRECCIÓN: Usamos M8 Embaucador (1,920,000) como el eslabón más débil de M8
+    // para asegurar que TODOS los M8 mueran antes que el M9 más fuerte (Kraken 3,630,000).
+    const maxSaludM9 = (maxM8 * 1920000 * MULT_BESTIA_MONSTRUO) * 0.99;
     let maxM9 = Math.floor(maxSaludM9 / (3630000 * MULT_BESTIA_MONSTRUO));
     
     let qM9 = maxM9;
@@ -194,7 +196,6 @@ function renderizarResultados(tropasRes, monstruosRes) {
         `;
     };
 
-    // ORDEN VISUAL SOLICITADO PARA LA WEB (Agrupado por tipo)
     const ordenVisualTropas = [
         "S8 LANCERO", "S8 ARQUERO", "G8 LANCERO", "G8 ARQUERO",
         "S9 LANCERO", "S9 ARQUERO", "G9 LANCERO", "G9 ARQUERO",
