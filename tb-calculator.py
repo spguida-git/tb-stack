@@ -1,26 +1,24 @@
+import math
+
 # ==========================================
-# CONFIGURACIÓN GLOBAL (Multiplicadores Reales)
+# CONFIGURACIÓN GLOBAL
 # ==========================================
-# 1196% = 1 (base) + 11.96 = 12.96
-MULT_GUARDIA_ESP_NORMAL = 12.96 
-# 1296% = 1 (base) + 12.96 = 13.96 (Aplica a Monstruos y Voladoras S8/S9)
-MULT_BESTIA_MONSTRUO = 13.96   
+MULT_GUARDIA_ESP_NORMAL = 12.96
+MULT_BESTIA_MONSTRUO = 13.96
 
 jerarquia_tropas = [
-    # Nivel 8
     {"nombre": "S8 LANCERO",   "salud_base": 9180,   "slots": 1,  "es_bestia": False},
     {"nombre": "S8 ARQUERO",   "salud_base": 9180,   "slots": 1,  "es_bestia": False},
     {"nombre": "S8 CABALLO",   "salud_base": 18360,  "slots": 2,  "es_bestia": False},
-    {"nombre": "S8 VOLADORA",  "salud_base": 183600, "slots": 20, "es_bestia": True},  # Lleva Bono Monstruo
+    {"nombre": "S8 VOLADORA",  "salud_base": 183600, "slots": 20, "es_bestia": True},
     {"nombre": "G8 LANCERO",   "salud_base": 9180,   "slots": 1,  "es_bestia": False},
     {"nombre": "G8 ARQUERO",   "salud_base": 9180,   "slots": 1,  "es_bestia": False},
     {"nombre": "G8 CABALLO",   "salud_base": 18360,  "slots": 2,  "es_bestia": False},
     {"nombre": "G8 VOLADORA",  "salud_base": 183600, "slots": 20, "es_bestia": False},
-    # Nivel 9
     {"nombre": "S9 LANCERO",   "salud_base": 16530,  "slots": 1,  "es_bestia": False},
     {"nombre": "S9 ARQUERO",   "salud_base": 16530,  "slots": 1,  "es_bestia": False},
     {"nombre": "S9 CABALLO",   "salud_base": 33060,  "slots": 2,  "es_bestia": False},
-    {"nombre": "S9 VOLADORA",  "salud_base": 330600, "slots": 20, "es_bestia": True},  # Lleva Bono Monstruo
+    {"nombre": "S9 VOLADORA",  "salud_base": 330600, "slots": 20, "es_bestia": True},
     {"nombre": "G9 LANCERO",   "salud_base": 16530,  "slots": 1,  "es_bestia": False},
     {"nombre": "G9 ARQUERO",   "salud_base": 16530,  "slots": 1,  "es_bestia": False},
     {"nombre": "G9 CABALLO",   "salud_base": 33060,  "slots": 2,  "es_bestia": False},
@@ -41,7 +39,7 @@ def calcular_salud(salud_base, cantidad, es_bestia=False):
         return salud * MULT_GUARDIA_ESP_NORMAL
 
 # ==========================================
-# GENERADOR DE TROPAS (Basado en matemática real)
+# GENERADOR DE TROPAS
 # ==========================================
 def generar_tropas(liderazgo):
     print("\n--- TROPAS ---")
@@ -55,12 +53,9 @@ def generar_tropas(liderazgo):
             cant = int((mid / t["slots"]) // 10) * 10
             asignacion.append({"tropa": t, "cantidad": cant, "salud": 0})
 
-        # Calculamos la salud real con los nuevos multiplicadores
         for a in asignacion:
             a["salud"] = calcular_salud(a["tropa"]["salud_base"], a["cantidad"], a["tropa"]["es_bestia"])
 
-        # Forzamos el orden (S8 > G8 > S9 > G9). 
-        # Como las voladoras tienen x13.96, el script les bajará la cantidad drásticamente para que no rompan el orden.
         for i in range(1, len(asignacion)):
             while asignacion[i]["salud"] >= asignacion[i-1]["salud"] and asignacion[i]["cantidad"] >= 10:
                 asignacion[i]["cantidad"] -= 10
@@ -103,47 +98,81 @@ def generar_tropas(liderazgo):
     return calcular_salud(330600, res['G9 VOLADORA'], False)
 
 # ==========================================
-# GENERADOR DE MONSTRUOS
+# GENERADOR DE MONSTRUOS (LÓGICA CORREGIDA)
 # ==========================================
 def generar_monstruos(dominio, techo_salud_g9):
     if dominio <= 0: return
     print(f"\n--- MONSTRUOS ---")
+    print(f"(Techo máximo G9 Voladora: {techo_salud_g9:,.0f})")
     
-    q_m9 = 0
-    # Todos los monstruos usan MULT_BESTIA_MONSTRUO (13.96)
-    for m in range(10, 2000, 10):
-        if (3630000 * m * MULT_BESTIA_MONSTRUO) > techo_salud_g9:
+    # 1. Calcular límites máximos en cascada
+    max_salud_m7 = techo_salud_g9 * 0.99
+    max_m7_viento = int(max_salud_m7 / (930000 * MULT_BESTIA_MONSTRUO))
+    
+    max_salud_m8 = (max_m7_viento * 930000 * MULT_BESTIA_MONSTRUO) * 0.99
+    max_m8 = int(max_salud_m8 / (2010000 * MULT_BESTIA_MONSTRUO))
+    
+    max_salud_m9 = (max_m8 * 2010000 * MULT_BESTIA_MONSTRUO) * 0.99
+    max_m9 = int(max_salud_m9 / (3630000 * MULT_BESTIA_MONSTRUO))
+    
+    q_m9 = max_m9
+    q_m8 = max_m8
+    
+    # Verificar que el dominio alcance
+    req_dom = (q_m9 * 214) + (q_m8 * 214)
+    while req_dom > dominio:
+        if q_m9 > 0:
+            q_m9 -= 1
+        elif q_m8 > 0:
+            q_m8 -= 1
+        else:
             break
-        q_m9 = m
-        
-    q_m8 = q_m9 * 2
+        req_dom = (q_m9 * 214) + (q_m8 * 214)
+
+    rem_domain = dominio - req_dom
     
-    while (q_m9 * 214) + (q_m8 * 214) > dominio:
-        if q_m8 >= 20: q_m8 -= 10
-        elif q_m9 >= 10: q_m9 -= 10; q_m8 = q_m9 * 2
-        else: break
-            
-    dominio_usado = (q_m9 * 214) + (q_m8 * 214)
-    rem_domain = dominio - dominio_usado
-
-    q_m7 = [0, 0, 0, 0]
+    # 2. Calcular la salud del M8 actual para usarla como objetivo
+    salud_m8 = 2010000 * q_m8 * MULT_BESTIA_MONSTRUO
+    
+    # 3. Calcular el MÍNIMO de cada M7 para superar al M8
+    min_m7 = [
+        math.ceil(salud_m8 / (930000 * MULT_BESTIA_MONSTRUO)),
+        math.ceil(salud_m8 / (900000 * MULT_BESTIA_MONSTRUO)),
+        math.ceil(salud_m8 / (870000 * MULT_BESTIA_MONSTRUO)),
+        math.ceil(salud_m8 / (840000 * MULT_BESTIA_MONSTRUO))
+    ]
+    
     costs_m7 = [45, 44, 43, 42]
-    salud_m8_max = 2010000 * q_m8 * MULT_BESTIA_MONSTRUO
-
+    q_m7 = [0, 0, 0, 0]
+    
+    # 4. Llenar secuencialmente hasta cumplir el mínimo o acabarse el dominio
     for i in range(4):
-        while rem_domain >= costs_m7[i] * 10:
-            salud_actual_m7 = (monsters_db[7][i][1] * q_m7[i]) * MULT_BESTIA_MONSTRUO
-            if salud_actual_m7 >= salud_m8_max:
-                break
-            q_m7[i] += 10
-            rem_domain -= costs_m7[i] * 10
+        max_posible = rem_domain // costs_m7[i]
+        # Tomamos el mínimo necesario, o el máximo que podamos pagar
+        q_m7[i] = min(min_m7[i], max_posible)
+        rem_domain -= q_m7[i] * costs_m7[i]
+        
+    # 5. Si después de cumplir los mínimos sobra dominio, se reparte
+    if rem_domain > 0:
+        added = True
+        while added:
+            added = False
+            for i in range(4):
+                if rem_domain >= costs_m7[i]:
+                    q_m7[i] += 1
+                    rem_domain -= costs_m7[i]
+                    added = True
 
+    # Imprimir resultados
     if q_m9 > 0:
         for nombre, _, _ in monsters_db[9]: print(f"{nombre}: {q_m9:,}")
     if q_m8 > 0:
         for nombre, _, _ in monsters_db[8]: print(f"{nombre}: {q_m8:,}")
-    for i, (nombre, _, _) in enumerate(monsters_db[7]):
-        if q_m7[i] > 0: print(f"{nombre}: {q_m7[i]:,}")
+        
+    print(f"M7 VIENTO: {q_m7[0]:,}")
+    print(f"M7 DRAGON: {q_m7[1]:,}")
+    print(f"M7 COLOSO: {q_m7[2]:,}")
+    print(f"M7 ELEFANTE: {q_m7[3]:,}")
 
 # ==========================================
 # INTERFAZ PRINCIPAL
