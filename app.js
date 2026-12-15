@@ -36,6 +36,34 @@ function calcularSalud(saludBase, cantidad, esBestia) {
 }
 
 // ==========================================
+// PERSISTENCIA DE INPUTS (localStorage)
+// ==========================================
+const STORAGE_KEYS = {
+    LIDERAZGO: 'tb_calculator_liderazgo',
+    DOMINIO:   'tb_calculator_dominio'
+};
+
+function saveInputs() {
+    try {
+        localStorage.setItem(STORAGE_KEYS.LIDERAZGO, document.getElementById('liderazgo').value);
+        localStorage.setItem(STORAGE_KEYS.DOMINIO,   document.getElementById('dominio').value);
+    } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+    }
+}
+
+function loadInputs() {
+    try {
+        const liderazgo = localStorage.getItem(STORAGE_KEYS.LIDERAZGO);
+        const dominio   = localStorage.getItem(STORAGE_KEYS.DOMINIO);
+        if (liderazgo !== null) document.getElementById('liderazgo').value = liderazgo;
+        if (dominio   !== null) document.getElementById('dominio').value   = dominio;
+    } catch (e) {
+        console.warn('No se pudo cargar desde localStorage:', e);
+    }
+}
+
+// ==========================================
 // LÓGICA DE CÁLCULO
 // ==========================================
 function generarTropas(liderazgo) {
@@ -248,6 +276,8 @@ function generarStack() {
         return;
     }
 
+    saveInputs();
+
     const tropasRes = generarTropas(liderazgo);
     const techoG9 = calcularSalud(330600, tropasRes['G9 VOLADORA'] || 0, false);
     const monstruosRes = generarMonstruos(dominio, techoG9);
@@ -314,6 +344,11 @@ function toggleTheme() {
 
 document.addEventListener('DOMContentLoaded', () => {
     applyLanguage('es');
+    loadInputs();
+
     document.getElementById('lang-toggle').addEventListener('click', toggleLanguage);
     document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+
+    document.getElementById('liderazgo').addEventListener('change', saveInputs);
+    document.getElementById('dominio').addEventListener('change', saveInputs);
 });

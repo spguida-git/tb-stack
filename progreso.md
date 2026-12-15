@@ -3,10 +3,10 @@
 Este archivo sirve como **handoff** para continuar el desarrollo del proyecto en una nueva conversación sin perder el contexto.
 
 ## 🎯 Estado Actual del Proyecto
-*   **Versión:** 1.1 (Funcional, corregida y en producción en GitHub Pages).
+*   **Versión:** 1.2 (Funcional, corregida, con persistencia de inputs y en producción en GitHub Pages).
 *   **Archivos en el repo:**
-    *   `index.html`: Estructura, Tailwind config (`darkMode: 'class'`), fuentes, textos i18n y contenedores.
-    *   `app.js`: Base de datos de tropas/monstruos, lógica de cálculo y renderizado dinámico del DOM.
+    *   `index.html`: Estructura, Tailwind config (`darkMode: 'class'`), fuentes, textos i18n y contenedores. **Inputs sin `value` hardcodeado** (se rellenan vía `localStorage`).
+    *   `app.js`: Base de datos de tropas/monstruos, lógica de cálculo, persistencia de inputs y renderizado dinámico del DOM.
     *   `.gitignore`: Configurado para OS, editores y Node.
     *   `README.md` / `PROGRESO.md`: Documentación.
 
@@ -57,6 +57,19 @@ Este archivo sirve como **handoff** para continuar el desarrollo del proyecto en
     *   Llena en orden: Viento -> Dragón -> Coloso -> Elefante. Si el dominio no alcanza para completar el mínimo de un tipo, se queda con lo que alcance y los siguientes en 0.
     *   El dominio sobrante se reparte de 1 en 1.
 
+### 3. Persistencia de Inputs (`localStorage`)
+*   **Claves:**
+    *   `tb_calculator_liderazgo`
+    *   `tb_calculator_dominio`
+*   **`saveInputs()`:** Guarda el valor actual de ambos inputs. Envuelto en `try/catch` para no romper la app si `localStorage` está bloqueado (modo incógnito, cookies bloqueadas, etc.).
+*   **`loadInputs()`:** Lee ambos valores y los inyecta en los inputs. Si no existen (primera visita), los deja vacíos (por eso `index.html` ya no tiene `value` hardcodeado).
+*   **Cuándo se guarda:**
+    *   En `generarStack()`, **después** de la validación (no persiste valores inválidos como `0` o negativos).
+    *   En el evento `change` de cada input (al perder foco tras editar).
+*   **Cuándo se carga:**
+    *   En `DOMContentLoaded`, antes de cualquier cálculo.
+*   **Motivo de `localStorage` vs cookie:** Una cookie viaja en cada request (innecesario en app estática), tiene límite ~4 KB y requiere manejar `expires`/`path`. `localStorage` es el estándar para este caso.
+
 ## ✅ Casos de Prueba Validados
 
 ### Prueba 1 (Validada en Juego Real)
@@ -83,6 +96,16 @@ Este archivo sirve como **handoff** para continuar el desarrollo del proyecto en
     *   M7: `582` Viento, `601` Dragón, `590` Coloso, `0` Elefante
 *   **Resultado esperado en combate:** Todos los M7 -> Todos los M8 -> Todos los M9 (sin intercalados).
 
+### Prueba 3 (Persistencia de Inputs — nueva en v1.2)
+*   **Pasos:**
+    1.  Abrir la app en una pestaña nueva (sin datos en `localStorage`). Los inputs deben aparecer **vacíos**.
+    2.  Ingresar `Liderazgo = 279667`, `Dominio = 54757` y pulsar "Calcular".
+    3.  Recargar la página (F5). Los inputs deben aparecer rellenos con esos valores.
+    4.  Cambiar `Liderazgo` a `500000` y hacer clic fuera del input (blur). Recargar. Debe aparecer `500000`.
+    5.  Borrar el contenido de `Dominio` y hacer blur. Recargar. `Dominio` debe aparecer vacío.
+    6.  Ingresar valores inválidos (`0` o negativos) y pulsar "Calcular". Debe saltar el alert y **no** sobrescribir los valores guardados.
+*   **Inspección opcional:** En DevTools → Application → Local Storage, deben verse las dos claves `tb_calculator_liderazgo` y `tb_calculator_dominio`.
+
 ## 🎨 Frontend UI/UX
 *   Renderizado dinámico vía JS en `#contenido-resultados` (`renderizarResultados`), sin `<pre>`.
 *   Grid responsivo (`1 col` móvil, `2 cols` desktop `lg:grid-cols-2`).
@@ -92,11 +115,15 @@ Este archivo sirve como **handoff** para continuar el desarrollo del proyecto en
 *   Monstruos tienen fondo púrpura tenue para diferenciarse de tropas.
 *   Traducción automática de nombres al inglés (`traducirTexto`): Spearman, Archer, Cavalry, Flyer, Phoenix, Devastator, Enchanter, Wind, Colossus, Elephant.
 *   `scrollIntoView` suave al calcular.
-*   Selector de idioma (ES/EN) y tema claro/oscuro persistente en sesión.
+*   Selector de idioma (ES/EN) y tema claro/oscuro persistente en sesión (no persiste entre recargas — pendiente si se quiere).
+*   **Inputs sin `value` hardcodeado:** se rellenan al cargar desde `localStorage` vía `loadInputs()`.
+*   **Persistencia de inputs:** automática al hacer `change` en cualquier input y al pulsar "Calcular" con valores válidos.
 
 ## 🚀 Ideas para Próximas Iteraciones (To-Do Futuro)
 1.  **Botón de copiar al portapapeles:** Facilitar el copiado de cantidades al juego.
 2.  **Input de Autoridad (Mercenarios):** Actualmente ignorado porque se compran, pero podría añadirse un módulo.
-3.  **Guardar inputs en `localStorage`:** Para no reescribir Liderazgo/Dominio cada vez que se entra.
+3.  ~~**Guardar inputs en `localStorage`:** Para no reescribir Liderazgo/Dominio cada vez que se entra.~~ ✅ **Implementado en v1.2.**
 4.  **Soporte para otros niveles (T7 o inferiores):** Si el disclaimer se levanta en el futuro.
 5.  **Inputs configurables de multiplicadores:** Por si una futura actualización del juego o investigación cambia los bonos (+1196% / +1296%).
+6.  **Persistir tema e idioma:** Actualmente `currentLang` y la clase `dark` se resetean en cada recarga. Podría guardarse en `localStorage` igual que los inputs.
+7.  **Exportar resultados:** Botón para descargar la composición como `.txt` o `.json` para compartir con compañeros de clan.
