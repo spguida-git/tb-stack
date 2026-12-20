@@ -76,7 +76,21 @@
             <h2 class="text-xl sm:text-2xl font-cinzel font-bold text-center mb-6 text-amber-600 dark:text-amber-300" data-i18n="results_header">Tu Ejército</h2>
             
             <!-- Aquí el JS inyecta la grilla -->
-            <div id="contenido-resultados"></div>
+            <div id="contenido-resultados" class="space-y-4"></div>
+
+            <!-- Botón y área de texto para copiar resultados -->
+            <div id="exportar-resultados" class="hidden mt-6 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Resultados en texto (copiar y pegar):</h3>
+                    <button id="btn-copiar" onclick="copiarResultados()" class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        Copiar al portapapeles
+                    </button>
+                </div>
+                <textarea id="texto-resultados" readonly class="w-full h-64 p-3 text-xs font-mono bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-800 dark:text-gray-200 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
         </div>
 
         <!-- Resumen / Cómo funciona -->
