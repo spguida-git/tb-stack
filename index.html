@@ -8,14 +8,7 @@
     <script>
         tailwind.config = {
             darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        'cinzel': ['Cinzel', 'serif'],
-                        'inter': ['Inter', 'sans-serif'],
-                    }
-                }
-            }
+            theme: { extend: { fontFamily: { 'cinzel': ['Cinzel','serif'], 'inter': ['Inter','sans-serif'] } } }
         }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,22 +23,17 @@
 <body class="bg-gray-100 text-gray-900 dark:bg-gray-900 dark:text-gray-100 font-inter transition-colors duration-300 min-h-screen w-full flex flex-col">
 
     <div class="w-full max-w-4xl mx-auto px-4 py-6 sm:py-8 flex-grow">
-        
+
         <header class="flex flex-col md:flex-row justify-between items-center mb-6 sm:mb-8 gap-4 w-full">
             <h1 class="text-2xl sm:text-3xl font-cinzel font-bold text-amber-500 dark:text-amber-400 gold-glow text-center md:text-left break-words w-full md:w-auto">
                 <span data-i18n="title">Calculadora de Stacking</span>
             </h1>
             <div class="flex space-x-3 shrink-0 justify-center w-full md:w-auto">
-                <button id="lang-toggle" class="p-2 px-4 rounded-lg bg-white dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 text-sm font-semibold transition shadow-sm">
-                    ES / EN
-                </button>
-                <button id="theme-toggle" class="p-2 px-4 rounded-lg bg-white dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 text-sm font-semibold transition shadow-sm">
-                    🌙 / ☀️
-                </button>
+                <button id="lang-toggle" class="p-2 px-4 rounded-lg bg-white dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 text-sm font-semibold transition shadow-sm">ES / EN</button>
+                <button id="theme-toggle" class="p-2 px-4 rounded-lg bg-white dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 text-sm font-semibold transition shadow-sm">🌙 / ☀️</button>
             </div>
         </header>
 
-        <!-- Formulario -->
         <div class="bg-white dark:bg-gray-800/80 backdrop-blur-sm p-5 sm:p-6 rounded-xl shadow-lg dark:shadow-2xl border border-gray-200 dark:border-gray-700 mb-6 sm:mb-8 transition-colors w-full">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
                 <div class="w-full">
@@ -60,10 +48,22 @@
                     </label>
                     <input type="number" id="dominio" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
                 </div>
+                <div class="w-full">
+                    <label for="bonus-normal" class="block text-sm font-medium mb-2 text-amber-600 dark:text-amber-300">
+                        <span data-i18n="bonus_normal_label">Bonus salud tropas normales (%)</span> <span class="text-red-500">*</span>
+                    </label>
+                    <input type="number" id="bonus-normal" step="0.1" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
+                </div>
+                <div class="w-full">
+                    <label for="bonus-bestia" class="block text-sm font-medium mb-2 text-amber-600 dark:text-amber-300">
+                        <span data-i18n="bonus_bestia_label">Bonus salud monstruos/bestias (%)</span> <span class="text-red-500">*</span>
+                    </label>
+                    <input type="number" id="bonus-bestia" step="0.1" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
+                </div>
             </div>
-            
+
             <p class="mt-4 text-xs text-gray-500 dark:text-gray-400 italic text-center" data-i18n="disclaimer">
-                Nota: Calculadora optimizada exclusivamente para tropas T8, T9 y monstruos de Nivel 7, 8 y 9.
+                Nota: Calculadora optimizada para tropas T8, T9 y monstruos de Nivel 7, 8 y 9. Los bonus de salud son configurables y se guardan en tu navegador.
             </p>
 
             <button onclick="generarStack()" class="mt-4 w-full bg-amber-500 hover:bg-amber-400 dark:bg-amber-600 dark:hover:bg-amber-500 text-gray-900 font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md dark:shadow-lg dark:shadow-amber-900/30 uppercase tracking-wider text-sm" data-i18n="calculate_button">
@@ -71,29 +71,23 @@
             </button>
         </div>
 
-        <!-- Resultados (El nuevo diseño) -->
         <div id="resultados" class="bg-white dark:bg-gray-800/80 backdrop-blur-sm p-5 sm:p-6 rounded-xl shadow-lg dark:shadow-2xl border border-gray-200 dark:border-gray-700 hidden transition-colors w-full mb-8">
             <h2 class="text-xl sm:text-2xl font-cinzel font-bold text-center mb-6 text-amber-600 dark:text-amber-300" data-i18n="results_header">Tu Ejército</h2>
-            
-            <!-- Aquí el JS inyecta la grilla -->
             <div id="contenido-resultados" class="space-y-4"></div>
-
-            <!-- Botón y área de texto para copiar resultados -->
             <div id="exportar-resultados" class="hidden mt-6 space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Resultados en texto (copiar y pegar):</h3>
+                    <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300" data-i18n="export_label">Resultados en texto (copiar y pegar):</h3>
                     <button id="btn-copiar" onclick="copiarResultados()" class="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
                         </svg>
-                        Copiar al portapapeles
+                        <span data-i18n="copy_button">Copiar al portapapeles</span>
                     </button>
                 </div>
                 <textarea id="texto-resultados" readonly class="w-full h-64 p-3 text-xs font-mono bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-800 dark:text-gray-200 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
             </div>
         </div>
 
-        <!-- Resumen / Cómo funciona -->
         <div class="bg-white/50 dark:bg-gray-800/50 p-5 sm:p-6 rounded-xl border border-gray-200 dark:border-gray-700/50 w-full mb-6">
             <h3 class="font-cinzel font-semibold text-amber-600 dark:text-amber-400 mb-2" data-i18n="summary_title">¿Cómo funciona el Stacking?</h3>
             <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed" data-i18n="summary_text">

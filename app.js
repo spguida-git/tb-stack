@@ -1,8 +1,7 @@
 // ==========================================
 // CONFIGURACIÓN GLOBAL
 // ==========================================
-const MULT_GUARDIA_ESP_NORMAL = 12.96;
-const MULT_BESTIA_MONSTRUO = 13.96;
+const MARGEN = 0.9995;
 
 // ORDEN REAL PARA EL ALGORITMO DE CASCADA (Por bloques: S8 -> G8 -> S9 -> G9)
 const jerarquiaTropas = [
@@ -30,23 +29,47 @@ const monstersDB = {
     7: [["M7 VIENTO", 930000, 45], ["M7 DRAGON", 900000, 44], ["M7 COLOSO", 870000, 43], ["M7 ELEFANTE", 840000, 42]]
 };
 
-function calcularSalud(saludBase, cantidad, esBestia) {
-    const multiplicador = esBestia ? MULT_BESTIA_MONSTRUO : MULT_GUARDIA_ESP_NORMAL;
-    return saludBase * cantidad * multiplicador;
+const SALUD_BASE_M7 = [930000, 900000, 870000, 840000];
+const COSTS_M7 = [45, 44, 43, 42];
+const COSTS_M8 = [55, 54, 53, 52];
+const COSTS_M9 = [55, 54, 53, 52];
+
+// ==========================================
+// MULTIPLICADORES DINÁMICOS
+// ==========================================
+function getMultiplicadores() {
+    const bonusNormal = parseFloat(document.getElementById('bonus-normal').value);
+    const bonusBestia = parseFloat(document.getElementById('bonus-bestia').value);
+    if (isNaN(bonusNormal) || bonusNormal < 0 || isNaN(bonusBestia) || bonusBestia < 0) {
+        return null;
+    }
+    return {
+        normal: 1 + bonusNormal / 100,
+        bestia: 1 + bonusBestia / 100
+    };
+}
+
+function calcularSalud(saludBase, cantidad, esBestia, mults) {
+    const mult = esBestia ? mults.bestia : mults.normal;
+    return saludBase * cantidad * mult;
 }
 
 // ==========================================
 // PERSISTENCIA DE INPUTS (localStorage)
 // ==========================================
 const STORAGE_KEYS = {
-    LIDERAZGO: 'tb_calculator_liderazgo',
-    DOMINIO:   'tb_calculator_dominio'
+    LIDERAZGO:    'tb_calculator_liderazgo',
+    DOMINIO:      'tb_calculator_dominio',
+    BONUS_NORMAL: 'tb_calculator_bonus_normal',
+    BONUS_BESTIA: 'tb_calculator_bonus_bestia'
 };
 
 function saveInputs() {
     try {
-        localStorage.setItem(STORAGE_KEYS.LIDERAZGO, document.getElementById('liderazgo').value);
-        localStorage.setItem(STORAGE_KEYS.DOMINIO,   document.getElementById('dominio').value);
+        localStorage.setItem(STORAGE_KEYS.LIDERAZGO,    document.getElementById('liderazgo').value);
+        localStorage.setItem(STORAGE_KEYS.DOMINIO,      document.getElementById('dominio').value);
+        localStorage.setItem(STORAGE_KEYS.BONUS_NORMAL, document.getElementById('bonus-normal').value);
+        localStorage.setItem(STORAGE_KEYS.BONUS_BESTIA, document.getElementById('bonus-bestia').value);
     } catch (e) {
         console.warn('No se pudo guardar en localStorage:', e);
     }
@@ -54,19 +77,23 @@ function saveInputs() {
 
 function loadInputs() {
     try {
-        const liderazgo = localStorage.getItem(STORAGE_KEYS.LIDERAZGO);
-        const dominio   = localStorage.getItem(STORAGE_KEYS.DOMINIO);
-        if (liderazgo !== null) document.getElementById('liderazgo').value = liderazgo;
-        if (dominio   !== null) document.getElementById('dominio').value   = dominio;
+        const lid   = localStorage.getItem(STORAGE_KEYS.LIDERAZGO);
+        const dom   = localStorage.getItem(STORAGE_KEYS.DOMINIO);
+        const bn    = localStorage.getItem(STORAGE_KEYS.BONUS_NORMAL);
+        const bb    = localStorage.getItem(STORAGE_KEYS.BONUS_BESTIA);
+        if (lid !== null) document.getElementById('liderazgo').value    = lid;
+        if (dom !== null) document.getElementById('dominio').value      = dom;
+        if (bn  !== null) document.getElementById('bonus-normal').value = bn;
+        if (bb  !== null) document.getElementById('bonus-bestia').value = bb;
     } catch (e) {
         console.warn('No se pudo cargar desde localStorage:', e);
     }
 }
 
 // ==========================================
-// LÓGICA DE CÁLCULO
+// LÓGICA DE TROPAS
 // ==========================================
-function generarTropas(liderazgo) {
+function generarTropas(liderazgo, mults) {
     let low = 0, high = liderazgo;
     let mejorAsignacion = [], mejorSlotsUsados = 0;
 
@@ -78,14 +105,19 @@ function generarTropas(liderazgo) {
         });
 
         asignacion.forEach(a => {
-            a.salud = calcularSalud(a.tropa.saludBase, a.cantidad, a.tropa.esBestia);
+            a.salud = calcularSalud(a.tropa.saludBase, a.cantidad, a.tropa.esBestia, mults);
         });
 
+        // Cascada interna: cada bloque debe ser estrictamente menor que el anterior
         for (let i = 1; i < asignacion.length; i++) {
             while (asignacion[i].salud >= asignacion[i-1].salud && asignacion[i].cantidad >= 10) {
                 asignacion[i].cantidad -= 10;
-                const a = asignacion[i];
-                a.salud = calcularSalud(a.tropa.saludBase, a.cantidad, a.tropa.esBestia);
+                asignacion[i].salud = calcularSalud(
+                    asignacion[i].tropa.saludBase,
+                    asignacion[i].cantidad,
+                    asignacion[i].tropa.esBestia,
+                    mults
+                );
             }
         }
 
@@ -101,72 +133,78 @@ function generarTropas(liderazgo) {
         }
     }
 
+    // Validación post-cálculo (defensiva): garantizar orden estricto
+    validarOrdenTropas(mejorAsignacion, mults);
+
     const res = {};
     mejorAsignacion.forEach(a => res[a.tropa.nombre] = a.cantidad);
     return res;
 }
 
-// ==========================================
-// NUEVA LÓGICA DE MONSTRUOS CON REDONDEO INTELIGENTE
-// ==========================================
-function redondearMonstruo(cantidad) {
-    if (cantidad % 10 >= 6) return cantidad;
-    return Math.floor(cantidad / 10) * 10;
+function validarOrdenTropas(asignacion, mults) {
+    for (let i = 1; i < asignacion.length; i++) {
+        let guard = 0;
+        while (
+            asignacion[i].salud >= asignacion[i-1].salud &&
+            asignacion[i-1].cantidad >= 10 &&
+            guard < 100000
+        ) {
+            asignacion[i-1].cantidad -= 10;
+            asignacion[i-1].salud = calcularSalud(
+                asignacion[i-1].tropa.saludBase,
+                asignacion[i-1].cantidad,
+                asignacion[i-1].tropa.esBestia,
+                mults
+            );
+            guard++;
+        }
+    }
 }
 
-function generarMonstruos(dominio, techoSaludG9) {
+// ==========================================
+// LÓGICA DE MONSTRUOS
+// ==========================================
+function generarMonstruos(dominio, techoG9, mults) {
     if (dominio <= 0) return { m9: [0,0,0,0], m8: [0,0,0,0], m7: [0,0,0,0] };
 
-    const MARGEN = 0.9995;
+    const multBestia = mults.bestia;
 
     // 1. Techo M7 (basado en G9 Voladora)
-    const maxSaludM7 = techoSaludG9 * MARGEN;
-    const maxM7 = [
-        Math.floor(maxSaludM7 / (930000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM7 / (900000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM7 / (870000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM7 / (840000 * MULT_BESTIA_MONSTRUO))
-    ];
+    const maxSaludM7 = techoG9 * MARGEN;
+    const maxM7 = SALUD_BASE_M7.map(sb =>
+        Math.floor(maxSaludM7 / (sb * multBestia) / 10) * 10
+    );
 
-    // 2. Techo M8 (basado en M7 Viento)
-    const saludM7Viento = maxM7[0] * 930000 * MULT_BESTIA_MONSTRUO;
+    // 2. Techo M8 (basado en M7 Viento real)
+    const saludM7Viento = maxM7[0] * SALUD_BASE_M7[0] * multBestia;
     const maxSaludM8 = saludM7Viento * MARGEN;
-    const maxM8 = [
-        Math.floor(maxSaludM8 / (2010000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM8 / (1980000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM8 / (1950000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM8 / (1920000 * MULT_BESTIA_MONSTRUO))
-    ];
+    const maxM8 = monstersDB[8].map(m =>
+        Math.floor(maxSaludM8 / (m[1] * multBestia) / 10) * 10
+    );
 
-    // 3. Aplicar redondeo inteligente a M8
-    let qM8 = maxM8.map(redondearMonstruo);
-
-    // 4. Techo M9 (basado en M8 Embaucador REAL, después del redondeo)
-    const saludM8Embaucador = qM8[3] * 1920000 * MULT_BESTIA_MONSTRUO;
+    // 3. Techo M9 (basado en M8 Embaucador real)
+    const saludM8Embaucador = maxM8[3] * 1920000 * multBestia;
     const maxSaludM9 = saludM8Embaucador * MARGEN;
-    const maxM9 = [
-        Math.floor(maxSaludM9 / (3630000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM9 / (3570000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM9 / (3510000 * MULT_BESTIA_MONSTRUO)),
-        Math.floor(maxSaludM9 / (3450000 * MULT_BESTIA_MONSTRUO))
-    ];
+    const maxM9 = monstersDB[9].map(m =>
+        Math.floor(maxSaludM9 / (m[1] * multBestia) / 10) * 10
+    );
 
-    // 5. Aplicar redondeo inteligente a M9
-    let qM9 = maxM9.map(redondearMonstruo);
+    // 4. Llenar M9 y M8 (completos, máxima cantidad)
+    let qM9 = [...maxM9];
+    let qM8 = [...maxM8];
 
-    // 6. Ajustar por dominio (M9 y M8)
-    const costsM9M8 = [55, 54, 53, 52];
     let reqDom = 0;
-    for (let i = 0; i < 4; i++) reqDom += (qM9[i] + qM8[i]) * costsM9M8[i];
+    for (let i = 0; i < 4; i++) reqDom += (qM9[i] + qM8[i]) * COSTS_M9[i];
 
     while (reqDom > dominio) {
         let reduced = false;
+        // Reducir M9 primero (empezando por el más caro: Kraken)
         for (let i = 0; i < 4; i++) {
-            if (qM9[i] > 0) { qM9[i]--; reqDom -= costsM9M8[i]; reduced = true; break; }
+            if (qM9[i] >= 10) { qM9[i] -= 10; reqDom -= 10 * COSTS_M9[i]; reduced = true; break; }
         }
         if (!reduced) {
             for (let i = 0; i < 4; i++) {
-                if (qM8[i] > 0) { qM8[i]--; reqDom -= costsM9M8[i]; reduced = true; break; }
+                if (qM8[i] >= 10) { qM8[i] -= 10; reqDom -= 10 * COSTS_M8[i]; reduced = true; break; }
             }
         }
         if (!reduced) break;
@@ -174,41 +212,96 @@ function generarMonstruos(dominio, techoSaludG9) {
 
     let remDominio = dominio - reqDom;
 
-    // 7. Calcular M7 (deben superar al M8 Kraken REAL)
-    const saludM8Kraken = qM8[0] * 2010000 * MULT_BESTIA_MONSTRUO;
-    const minM7 = [
-        Math.ceil(saludM8Kraken / (930000 * MULT_BESTIA_MONSTRUO)),
-        Math.ceil(saludM8Kraken / (900000 * MULT_BESTIA_MONSTRUO)),
-        Math.ceil(saludM8Kraken / (870000 * MULT_BESTIA_MONSTRUO)),
-        Math.ceil(saludM8Kraken / (840000 * MULT_BESTIA_MONSTRUO))
-    ];
+    // 5. Calcular minM7 (mínimo para superar al M8 Kraken)
+    const saludM8Kraken = qM8[0] * 2010000 * multBestia;
+    const minM7 = SALUD_BASE_M7.map(sb =>
+        Math.ceil(saludM8Kraken / (sb * multBestia) / 10) * 10
+    );
 
-    const costsM7 = [45, 44, 43, 42];
-    let qM7 = [0, 0, 0, 0];
-
-    for (let i = 0; i < 4; i++) {
-        const maxPorTecho = maxM7[i];
-        const maxPorDominio = Math.floor(remDominio / costsM7[i]);
-        const maxPosible = Math.min(maxPorTecho, maxPorDominio);
-        qM7[i] = Math.min(minM7[i], maxPosible);
-        remDominio -= qM7[i] * costsM7[i];
+    // 6. Determinar cuántos tipos de M7 pueden alcanzar el mínimo
+    let validCount = 4;
+    while (validCount > 0) {
+        let needed = 0;
+        for (let i = 0; i < validCount; i++) needed += minM7[i] * COSTS_M7[i];
+        if (needed <= remDominio) break;
+        validCount--;
     }
 
-    if (remDominio > 0) {
-        let added = true;
-        while (added) {
-            added = false;
-            for (let i = 0; i < 4; i++) {
-                if (remDominio >= costsM7[i] && qM7[i] < maxM7[i]) {
-                    qM7[i]++;
-                    remDominio -= costsM7[i];
-                    added = true;
-                }
+    // 7. Llenar tipos válidos hasta el mínimo
+    let qM7 = [0, 0, 0, 0];
+    for (let i = 0; i < validCount; i++) {
+        qM7[i] = minM7[i];
+        remDominio -= minM7[i] * COSTS_M7[i];
+    }
+
+    // 8. Sobrante va al último tipo válido (Coloso si Elefante fue eliminado)
+    if (validCount > 0 && remDominio > 0) {
+        const lastType = validCount - 1;
+        // Techo efectivo: min(maxM7[lastType], salud del tipo anterior - 1 unidad)
+        let capHealth;
+        if (lastType === 0) {
+            capHealth = techoG9 * MARGEN;
+        } else {
+            capHealth = qM7[lastType - 1] * SALUD_BASE_M7[lastType - 1] * multBestia;
+        }
+        const capUnits = Math.floor(capHealth / (SALUD_BASE_M7[lastType] * multBestia) / 10) * 10;
+        const capFinal = Math.min(maxM7[lastType], capUnits);
+
+        while (remDominio >= COSTS_M7[lastType] && qM7[lastType] < capFinal) {
+            qM7[lastType] += 10;
+            remDominio -= 10 * COSTS_M7[lastType];
+        }
+
+        // Si aún sobra, distribuir hacia atrás (Coloso -> Dragón -> Viento)
+        for (let i = lastType - 1; i >= 0 && remDominio > 0; i--) {
+            let capH;
+            if (i === 0) {
+                capH = techoG9 * MARGEN;
+            } else {
+                capH = qM7[i - 1] * SALUD_BASE_M7[i - 1] * multBestia;
+            }
+            const capU = Math.floor(capH / (SALUD_BASE_M7[i] * multBestia) / 10) * 10;
+            const capF = Math.min(maxM7[i], capU);
+            while (remDominio >= COSTS_M7[i] && qM7[i] < capF) {
+                qM7[i] += 10;
+                remDominio -= 10 * COSTS_M7[i];
             }
         }
     }
 
-    qM7 = qM7.map(redondearMonstruo);
+    // 9. Validación post-cálculo: cascada interna M7 (Viento > Dragón > Coloso > Elefante)
+    for (let i = 1; i < 4; i++) {
+        if (qM7[i] === 0) continue;
+        // Buscar el tipo anterior con unidades
+        let j = i - 1;
+        while (j >= 0 && qM7[j] === 0) j--;
+
+        let prevHealth = (j >= 0)
+            ? qM7[j] * SALUD_BASE_M7[j] * multBestia
+            : techoG9;
+
+        let currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
+        let guard = 0;
+        while (currHealth >= prevHealth && qM7[i] >= 10 && guard < 100000) {
+            qM7[i] -= 10;
+            currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
+            guard++;
+        }
+        // Si quedó por debajo del mínimo, eliminar el tipo
+        if (qM7[i] < minM7[i]) qM7[i] = 0;
+    }
+
+    // 10. Validación post-cálculo: M8 Kraken < M7 más débil con unidades
+    // (garantizado por minM7, pero validamos por si acaso)
+    const saludM8KrakenActual = qM8[0] * 2010000 * multBestia;
+    for (let i = 3; i >= 0; i--) {
+        if (qM7[i] > 0) {
+            const saludM7Actual = qM7[i] * SALUD_BASE_M7[i] * multBestia;
+            if (saludM7Actual <= saludM8KrakenActual) {
+                qM7[i] = 0; // eliminar tipo inválido
+            }
+        }
+    }
 
     return { m9: qM9, m8: qM8, m7: qM7 };
 }
@@ -247,7 +340,7 @@ function getBadgeClass(nombre) {
 function renderizarResultados(tropasRes, monstruosRes) {
     const container = document.getElementById('contenido-resultados');
     let html = '<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">';
-    
+
     html += '<div class="space-y-2">';
     const crearFila = (nombre, cantidad) => {
         if (cantidad <= 0) return '';
@@ -275,7 +368,7 @@ function renderizarResultados(tropasRes, monstruosRes) {
 
     ordenVisualTropas.forEach(t => { html += crearFila(t, tropasRes[t] || 0); });
     html += '</div>';
-    
+
     html += '<div class="space-y-2">';
     const crearFilaMonstruo = (nombre, cantidad) => {
         if (cantidad <= 0) return '';
@@ -298,9 +391,10 @@ function renderizarResultados(tropasRes, monstruosRes) {
     monstersDB[8].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m8[i]); });
     monstersDB[7].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m7[i]); });
     html += '</div>';
-    
+
     html += '</div>';
     container.innerHTML = html;
+
     const textoResultados = generarTextoResultados(tropasRes, monstruosRes);
     document.getElementById('texto-resultados').value = textoResultados;
     document.getElementById('exportar-resultados').classList.remove('hidden');
@@ -312,17 +406,26 @@ function renderizarResultados(tropasRes, monstruosRes) {
 function generarStack() {
     const liderazgo = parseInt(document.getElementById('liderazgo').value) || 0;
     const dominio = parseInt(document.getElementById('dominio').value) || 0;
+    const mults = getMultiplicadores();
 
     if (liderazgo <= 0 || dominio <= 0) {
-        alert(currentLang === 'es' ? "Por favor, ingresa Liderazgo y Dominio válidos." : "Please enter valid Leadership and Dominance values.");
+        alert(currentLang === 'es'
+            ? "Por favor, ingresa Liderazgo y Dominio válidos."
+            : "Please enter valid Leadership and Dominance values.");
+        return;
+    }
+    if (!mults) {
+        alert(currentLang === 'es'
+            ? "Por favor, ingresa los bonus de salud válidos (mayores o iguales a 0)."
+            : "Please enter valid health bonuses (greater than or equal to 0).");
         return;
     }
 
     saveInputs();
 
-    const tropasRes = generarTropas(liderazgo);
-    const techoG9 = calcularSalud(330600, tropasRes['G9 VOLADORA'] || 0, false);
-    const monstruosRes = generarMonstruos(dominio, techoG9);
+    const tropasRes = generarTropas(liderazgo, mults);
+    const techoG9 = calcularSalud(330600, tropasRes['G9 VOLADORA'] || 0, false, mults);
+    const monstruosRes = generarMonstruos(dominio, techoG9, mults);
 
     renderizarResultados(tropasRes, monstruosRes);
     document.getElementById('resultados').classList.remove('hidden');
@@ -337,9 +440,13 @@ const translations = {
         title: "Calculadora de Stacking",
         leadership_label: "Liderazgo",
         dominance_label: "Dominio",
+        bonus_normal_label: "Bonus salud tropas normales (%)",
+        bonus_bestia_label: "Bonus salud monstruos/bestias (%)",
         calculate_button: "Calcular Ejército",
         results_header: "Tu Ejército",
-        disclaimer: "Nota: Calculadora optimizada exclusivamente para tropas T8, T9 y monstruos de Nivel 7, 8 y 9.",
+        export_label: "Resultados en texto (copiar y pegar):",
+        copy_button: "Copiar al portapapeles",
+        disclaimer: "Nota: Calculadora optimizada para tropas T8, T9 y monstruos de Nivel 7, 8 y 9. Los bonus de salud son configurables y se guardan en tu navegador.",
         summary_title: "¿Cómo funciona el Stacking?",
         summary_text: "El juego ataca al escuadrón con la mayor cantidad de salud total. Para proteger tus tropas más fuertes y hacer que las más débiles absorban el daño primero, esta calculadora ajusta las cantidades matemáticamente para forzar un orden de muerte específico. Además, optimiza los monstruos usando la salud de tu G9 Voladora como techo máximo para garantizar que mueran en el orden correcto (M7 > M8 > M9) antes de afectar a tus tropas."
     },
@@ -347,11 +454,15 @@ const translations = {
         title: "Stacking Calculator",
         leadership_label: "Leadership",
         dominance_label: "Dominance",
+        bonus_normal_label: "Health bonus normal troops (%)",
+        bonus_bestia_label: "Health bonus monsters/beasts (%)",
         calculate_button: "Calculate Army",
         results_header: "Your Army",
-        disclaimer: "Note: Calculator optimized exclusively for T8, T9 troops, and Level 7, 8, and 9 monsters.",
+        export_label: "Text results (copy & paste):",
+        copy_button: "Copy to clipboard",
+        disclaimer: "Note: Calculator optimized for T8, T9 troops and Level 7, 8, 9 monsters. Health bonuses are configurable and saved in your browser.",
         summary_title: "How does Stacking work?",
-        summary_text: "The game targets the squad with the highest total health. To protect your strongest troops and let weaker ones absorb the damage first, this calculator mathematically adjusts quantities to force a specific death order. It also optimizes monsters by using your G9 Flyer's health as the maximum cap to ensure they die in the correct order (M7 > M8 > M9) before affecting your troops."
+        summary_text: "The game targets the squad with the highest total health. To protect your strongest troops and let weaker ones absorb damage first, this calculator mathematically adjusts quantities to force a specific death order. It also optimizes monsters using your G9 Flyer's health as the maximum cap to ensure they die in the correct order (M7 > M8 > M9) before affecting your troops."
     }
 };
 
@@ -376,11 +487,8 @@ function toggleLanguage() {
 
 function toggleTheme() {
     const html = document.documentElement;
-    if (html.classList.contains('dark')) {
-        html.classList.remove('dark');
-    } else {
-        html.classList.add('dark');
-    }
+    if (html.classList.contains('dark')) html.classList.remove('dark');
+    else html.classList.add('dark');
 }
 
 // ==========================================
@@ -389,12 +497,15 @@ function toggleTheme() {
 function generarTextoResultados(tropasRes, monstruosRes) {
     const liderazgo = document.getElementById('liderazgo').value;
     const dominio = document.getElementById('dominio').value;
-    
+    const bn = document.getElementById('bonus-normal').value;
+    const bb = document.getElementById('bonus-bestia').value;
+
     let texto = `=== CALCULADORA STACKING TOTAL BATTLE ===\n`;
     texto += `Liderazgo: ${liderazgo} | Dominio: ${dominio}\n`;
+    texto += `Bonus normal: +${bn}% | Bonus bestia: +${bb}%\n`;
     texto += `Fecha: ${new Date().toLocaleString()}\n`;
     texto += `=========================================\n\n`;
-    
+
     texto += `--- TROPAS ---\n`;
     const ordenVisual = [
         "S8 LANCERO", "S8 ARQUERO", "G8 LANCERO", "G8 ARQUERO",
@@ -403,37 +514,31 @@ function generarTextoResultados(tropasRes, monstruosRes) {
         "S8 VOLADORA", "G8 VOLADORA", "S9 VOLADORA", "G9 VOLADORA"
     ];
     ordenVisual.forEach(t => {
-        if (tropasRes[t] && tropasRes[t] > 0) {
-            texto += `${t}: ${tropasRes[t].toLocaleString()}\n`;
-        }
+        if (tropasRes[t] && tropasRes[t] > 0) texto += `${t}: ${tropasRes[t].toLocaleString()}\n`;
     });
-    
+
     texto += `\n--- MONSTRUOS M9 ---\n`;
-    const nombresM9 = ["M9 KRAKEN", "M9 FENIX", "M9 DEVASTADOR", "M9 EMBAUCADOR"];
-    nombresM9.forEach((n, i) => {
-        if (monstruosRes.m9[i] > 0) texto += `${n}: ${monstruosRes.m9[i]}\n`;
+    monstersDB[9].forEach((m, i) => {
+        if (monstruosRes.m9[i] > 0) texto += `${m[0]}: ${monstruosRes.m9[i]}\n`;
     });
-    
+
     texto += `\n--- MONSTRUOS M8 ---\n`;
-    const nombresM8 = ["M8 KRAKEN", "M8 FENIX", "M8 DESVASTADOR", "M8 EMBAUCADOR"];
-    nombresM8.forEach((n, i) => {
-        if (monstruosRes.m8[i] > 0) texto += `${n}: ${monstruosRes.m8[i]}\n`;
+    monstersDB[8].forEach((m, i) => {
+        if (monstruosRes.m8[i] > 0) texto += `${m[0]}: ${monstruosRes.m8[i]}\n`;
     });
-    
+
     texto += `\n--- MONSTRUOS M7 ---\n`;
-    const nombresM7 = ["M7 VIENTO", "M7 DRAGON", "M7 COLOSO", "M7 ELEFANTE"];
-    nombresM7.forEach((n, i) => {
-        if (monstruosRes.m7[i] > 0) texto += `${n}: ${monstruosRes.m7[i]}\n`;
+    monstersDB[7].forEach((m, i) => {
+        if (monstruosRes.m7[i] > 0) texto += `${m[0]}: ${monstruosRes.m7[i]}\n`;
     });
-    
+
     return texto;
 }
 
 function copiarResultados() {
     const textarea = document.getElementById('texto-resultados');
     textarea.select();
-    textarea.setSelectionRange(0, 99999); // Para móviles
-    
+    textarea.setSelectionRange(0, 99999);
     navigator.clipboard.writeText(textarea.value).then(() => {
         const btn = document.getElementById('btn-copiar');
         const textoOriginal = btn.innerHTML;
@@ -456,6 +561,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadInputs();
     document.getElementById('lang-toggle').addEventListener('click', toggleLanguage);
     document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
-    document.getElementById('liderazgo').addEventListener('change', saveInputs);
-    document.getElementById('dominio').addEventListener('change', saveInputs);
+    ['liderazgo', 'dominio', 'bonus-normal', 'bonus-bestia'].forEach(id => {
+        document.getElementById(id).addEventListener('change', saveInputs);
+    });
 });
