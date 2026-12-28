@@ -198,7 +198,6 @@ function generarMonstruos(dominio, techoG9, mults) {
 
     while (reqDom > dominio) {
         let reduced = false;
-        // Reducir M9 primero (empezando por el más caro: Kraken)
         for (let i = 0; i < 4; i++) {
             if (qM9[i] >= 10) { qM9[i] -= 10; reqDom -= 10 * COSTS_M9[i]; reduced = true; break; }
         }
@@ -212,114 +211,14 @@ function generarMonstruos(dominio, techoG9, mults) {
 
     let remDominio = dominio - reqDom;
 
-    // 5. Calcular minM7 (mínimo para superar al M8 Kraken)
-    const saludM8Kraken = qM8[0] * 2010000 * multBestia;
-    const minM7 = SALUD_BASE_M7.map(sb =>
-        Math.ceil(saludM8Kraken / (sb * multBestia) / 10) * 10
-    );
-
-    // 6. Determinar cuántos tipos de M7 pueden alcanzar el mínimo
-    let validCount = 4;
-    while (validCount > 0) {
-        let needed = 0;
-        for (let i = 0; i < validCount; i++) needed += minM7[i] * COSTS_M7[i];
-        if (needed <= remDominio) break;
-        validCount--;
-    }
-
-    // 7. Llenar tipos válidos hasta el mínimo
+    // 5. Llenar M7 SIN cascada: cada tipo hasta su techo (maxM7[i]), limitado por dominio.
+    // Orden de llenado: Viento → Dragón → Coloso → Elefante (mejor ratio salud/dominio).
     let qM7 = [0, 0, 0, 0];
-    for (let i = 0; i < validCount; i++) {
-        qM7[i] = minM7[i];
-        remDominio -= minM7[i] * COSTS_M7[i];
-    }
-
-        // 8. Sobrante al último tipo válido (hasta su techo)
-    if (validCount > 0 && remDominio > 0) {
-        const lastType = validCount - 1;
-        let capHealth;
-        if (lastType === 0) {
-            capHealth = techoG9 * MARGEN;
-        } else {
-            capHealth = qM7[lastType - 1] * SALUD_BASE_M7[lastType - 1] * multBestia;
-        }
-        const capUnits = Math.floor(capHealth / (SALUD_BASE_M7[lastType] * multBestia) / 10) * 10;
-        const capFinal = Math.min(maxM7[lastType], capUnits);
-
-        while (remDominio >= COSTS_M7[lastType] && qM7[lastType] < capFinal) {
-            qM7[lastType] += 10;
-            remDominio -= 10 * COSTS_M7[lastType];
-        }
-
-        // Distribuir hacia atrás si aún sobra
-        for (let i = lastType - 1; i >= 0 && remDominio > 0; i--) {
-            let capH;
-            if (i === 0) {
-                capH = techoG9 * MARGEN;
-            } else {
-                capH = qM7[i - 1] * SALUD_BASE_M7[i - 1] * multBestia;
-            }
-            const capU = Math.floor(capH / (SALUD_BASE_M7[i] * multBestia) / 10) * 10;
-            const capF = Math.min(maxM7[i], capU);
-            while (remDominio >= COSTS_M7[i] && qM7[i] < capF) {
-                qM7[i] += 10;
-                remDominio -= 10 * COSTS_M7[i];
-            }
-        }
-    }
-
-    // 8b. NUEVO: Si aún sobra dominio, agregar M7 "sobrantes" (Coloso, Elefante)
-    // aunque no superen al M8 Kraken. Respetan cascada interna (menor que el anterior).
-    for (let i = validCount; i < 4 && remDominio > 0; i++) {
-        // Techo por cascada interna: menor que el anterior con unidades
-        let j = i - 1;
-        while (j >= 0 && qM7[j] === 0) j--;
-        let capHealth;
-        if (j >= 0) {
-            capHealth = qM7[j] * SALUD_BASE_M7[j] * multBestia;
-        } else {
-            capHealth = techoG9 * MARGEN;
-        }
-        const capUnits = Math.floor(capHealth / (SALUD_BASE_M7[i] * multBestia) / 10) * 10;
-        const capFinal = Math.min(maxM7[i], capUnits);
-
-        while (remDominio >= COSTS_M7[i] && qM7[i] < capFinal) {
-            qM7[i] += 10;
-            remDominio -= 10 * COSTS_M7[i];
-        }
-    }
-
-    // 9. Validación post-cálculo: cascada interna M7 (Viento > Dragón > Coloso > Elefante)
-    for (let i = 1; i < 4; i++) {
-        if (qM7[i] === 0) continue;
-        let j = i - 1;
-        while (j >= 0 && qM7[j] === 0) j--;
-        let prevHealth = (j >= 0)
-            ? qM7[j] * SALUD_BASE_M7[j] * multBestia
-            : techoG9;
-        let currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
-        let guard = 0;
-        while (currHealth >= prevHealth && qM7[i] >= 10 && guard < 100000) {
-            qM7[i] -= 10;
-            currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
-            guard++;
-        }
-        // Solo eliminar si es un M7 "válido" (índice < validCount) y quedó bajo el mínimo.
-        // Los sobrantes (índice >= validCount) se mantienen aunque no superen al M8.
-        if (i < validCount && qM7[i] < minM7[i]) qM7[i] = 0;
-    }
-
-    // 10. Validación post-cálculo: M8 Kraken < M7 más débil con unidades.
-    // Solo aplicar a los M7 "válidos" (índices < validCount).
-    // Los sobrantes se aceptan explícitamente aunque no superen al M8.
-    const saludM8KrakenActual = qM8[0] * 2010000 * multBestia;
-    for (let i = validCount - 1; i >= 0; i--) {
-        if (qM7[i] > 0) {
-            const saludM7Actual = qM7[i] * SALUD_BASE_M7[i] * multBestia;
-            if (saludM7Actual <= saludM8KrakenActual) {
-                qM7[i] = 0;
-            }
-        }
+    for (let i = 0; i < 4 && remDominio > 0; i++) {
+        const maxAffordable = Math.floor(remDominio / COSTS_M7[i] / 10) * 10;
+        const units = Math.min(maxM7[i], maxAffordable);
+        qM7[i] = units;
+        remDominio -= units * COSTS_M7[i];
     }
 
     return { m9: qM9, m8: qM8, m7: qM7 };
@@ -353,16 +252,71 @@ function getBadgeClass(nombre) {
     return "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200";
 }
 
+//FORMATO SALUD
+function formatSalud(n) {
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+    if (n >= 1e9)  return (n / 1e9).toFixed(2)  + 'B';
+    if (n >= 1e6)  return (n / 1e6).toFixed(2)  + 'M';
+    if (n >= 1e3)  return (n / 1e3).toFixed(2)  + 'K';
+    return n.toLocaleString();
+}
 // ==========================================
 // RENDERIZADO VISUAL (HTML)
 // ==========================================
-function renderizarResultados(tropasRes, monstruosRes) {
+function renderizarResultados(tropasRes, monstruosRes, mults, liderazgo, dominio) {
     const container = document.getElementById('contenido-resultados');
-    let html = '<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">';
+
+    // --- Uso de Liderazgo y Dominio ---
+    let usedLiderazgo = 0;
+    jerarquiaTropas.forEach(t => {
+        usedLiderazgo += (tropasRes[t.nombre] || 0) * t.slots;
+    });
+
+    let usedDominio = 0;
+    monstruosRes.m9.forEach((c, i) => usedDominio += c * COSTS_M9[i]);
+    monstruosRes.m8.forEach((c, i) => usedDominio += c * COSTS_M8[i]);
+    monstruosRes.m7.forEach((c, i) => usedDominio += c * COSTS_M7[i]);
+
+    const pctLiderazgo = liderazgo > 0 ? Math.round((usedLiderazgo / liderazgo) * 100) : 0;
+    const pctDominio   = dominio   > 0 ? Math.round((usedDominio   / dominio)   * 100) : 0;
+
+    const labelLiderazgo = currentLang === 'es' ? 'Liderazgo usado' : 'Leadership used';
+    const labelDominio   = currentLang === 'es' ? 'Dominio usado'  : 'Dominance used';
+
+    let html = '';
+
+    // --- Barra de uso de recursos ---
+    html += `<div class="mb-6 space-y-3">`;
+    html += `
+        <div>
+            <div class="flex justify-between text-sm mb-1">
+                <span class="font-semibold text-gray-700 dark:text-gray-300">${labelLiderazgo}</span>
+                <span class="font-mono text-gray-700 dark:text-gray-300">${pctLiderazgo}% — ${usedLiderazgo.toLocaleString()} / ${liderazgo.toLocaleString()}</span>
+            </div>
+            <div class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-500 dark:bg-amber-400 rounded-full transition-all" style="width: ${pctLiderazgo}%"></div>
+            </div>
+        </div>
+        <div>
+            <div class="flex justify-between text-sm mb-1">
+                <span class="font-semibold text-gray-700 dark:text-gray-300">${labelDominio}</span>
+                <span class="font-mono text-gray-700 dark:text-gray-300">${pctDominio}% — ${usedDominio.toLocaleString()} / ${dominio.toLocaleString()}</span>
+            </div>
+            <div class="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                <div class="h-full bg-purple-500 dark:bg-purple-400 rounded-full transition-all" style="width: ${pctDominio}%"></div>
+            </div>
+        </div>
+    `;
+    html += `</div>`;
+
+    // --- Grid de resultados ---
+    html += '<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">';
 
     html += '<div class="space-y-2">';
     const crearFila = (nombre, cantidad) => {
         if (cantidad <= 0) return '';
+        const t = jerarquiaTropas.find(x => x.nombre === nombre);
+        const salud = calcularSalud(t.saludBase, cantidad, t.esBestia, mults);
         const nombreTrad = traducirTexto(nombre, currentLang);
         const partes = nombreTrad.split(' ');
         const tier = partes[0];
@@ -373,7 +327,10 @@ function renderizarResultados(tropasRes, monstruosRes) {
                     <span class="text-xs font-bold px-2 py-1 rounded border ${getBadgeClass(nombre)}">${tier}</span>
                     <span class="text-sm font-medium text-gray-700 dark:text-gray-300">${tipo}</span>
                 </div>
-                <span class="font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400">${cantidad.toLocaleString()}</span>
+                <div class="flex items-center gap-4 text-right">
+                    <span class="font-mono text-xs text-gray-500 dark:text-gray-400" title="${salud.toLocaleString()}">${formatSalud(salud)}</span>
+                    <span class="font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400">${cantidad.toLocaleString()}</span>
+                </div>
             </div>
         `;
     };
@@ -384,13 +341,13 @@ function renderizarResultados(tropasRes, monstruosRes) {
         "S8 CABALLO", "G8 CABALLO", "S9 CABALLO", "G9 CABALLO",
         "S8 VOLADORA", "G8 VOLADORA", "S9 VOLADORA", "G9 VOLADORA"
     ];
-
     ordenVisualTropas.forEach(t => { html += crearFila(t, tropasRes[t] || 0); });
     html += '</div>';
 
     html += '<div class="space-y-2">';
-    const crearFilaMonstruo = (nombre, cantidad) => {
+    const crearFilaMonstruo = (nombre, cantidad, saludBase) => {
         if (cantidad <= 0) return '';
+        const salud = saludBase * cantidad * mults.bestia;
         const nombreTrad = traducirTexto(nombre, currentLang);
         const partes = nombreTrad.split(' ');
         const tier = partes[0];
@@ -401,14 +358,17 @@ function renderizarResultados(tropasRes, monstruosRes) {
                     <span class="text-xs font-bold px-2 py-1 rounded border ${getBadgeClass(nombre)}">${tier}</span>
                     <span class="text-sm font-medium text-gray-700 dark:text-gray-300">${tipo}</span>
                 </div>
-                <span class="font-mono font-bold text-lg text-purple-600 dark:text-purple-400">${cantidad.toLocaleString()}</span>
+                <div class="flex items-center gap-4 text-right">
+                    <span class="font-mono text-xs text-gray-500 dark:text-gray-400" title="${salud.toLocaleString()}">${formatSalud(salud)}</span>
+                    <span class="font-mono font-bold text-lg text-purple-600 dark:text-purple-400">${cantidad.toLocaleString()}</span>
+                </div>
             </div>
         `;
     };
 
-    monstersDB[9].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m9[i]); });
-    monstersDB[8].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m8[i]); });
-    monstersDB[7].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m7[i]); });
+    monstersDB[9].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m9[i], m[1]); });
+    monstersDB[8].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m8[i], m[1]); });
+    monstersDB[7].forEach((m, i) => { html += crearFilaMonstruo(m[0], monstruosRes.m7[i], m[1]); });
     html += '</div>';
 
     html += '</div>';
@@ -446,7 +406,7 @@ function generarStack() {
     const techoG9 = calcularSalud(330600, tropasRes['G9 VOLADORA'] || 0, false, mults);
     const monstruosRes = generarMonstruos(dominio, techoG9, mults);
 
-    renderizarResultados(tropasRes, monstruosRes);
+    renderizarResultados(tropasRes, monstruosRes, mults, liderazgo, dominio);
     document.getElementById('resultados').classList.remove('hidden');
     document.getElementById('resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
