@@ -234,10 +234,9 @@ function generarMonstruos(dominio, techoG9, mults) {
         remDominio -= minM7[i] * COSTS_M7[i];
     }
 
-    // 8. Sobrante va al último tipo válido (Coloso si Elefante fue eliminado)
+        // 8. Sobrante al último tipo válido (hasta su techo)
     if (validCount > 0 && remDominio > 0) {
         const lastType = validCount - 1;
-        // Techo efectivo: min(maxM7[lastType], salud del tipo anterior - 1 unidad)
         let capHealth;
         if (lastType === 0) {
             capHealth = techoG9 * MARGEN;
@@ -252,7 +251,7 @@ function generarMonstruos(dominio, techoG9, mults) {
             remDominio -= 10 * COSTS_M7[lastType];
         }
 
-        // Si aún sobra, distribuir hacia atrás (Coloso -> Dragón -> Viento)
+        // Distribuir hacia atrás si aún sobra
         for (let i = lastType - 1; i >= 0 && remDominio > 0; i--) {
             let capH;
             if (i === 0) {
@@ -269,17 +268,35 @@ function generarMonstruos(dominio, techoG9, mults) {
         }
     }
 
+    // 8b. NUEVO: Si aún sobra dominio, agregar M7 "sobrantes" (Coloso, Elefante)
+    // aunque no superen al M8 Kraken. Respetan cascada interna (menor que el anterior).
+    for (let i = validCount; i < 4 && remDominio > 0; i++) {
+        // Techo por cascada interna: menor que el anterior con unidades
+        let j = i - 1;
+        while (j >= 0 && qM7[j] === 0) j--;
+        let capHealth;
+        if (j >= 0) {
+            capHealth = qM7[j] * SALUD_BASE_M7[j] * multBestia;
+        } else {
+            capHealth = techoG9 * MARGEN;
+        }
+        const capUnits = Math.floor(capHealth / (SALUD_BASE_M7[i] * multBestia) / 10) * 10;
+        const capFinal = Math.min(maxM7[i], capUnits);
+
+        while (remDominio >= COSTS_M7[i] && qM7[i] < capFinal) {
+            qM7[i] += 10;
+            remDominio -= 10 * COSTS_M7[i];
+        }
+    }
+
     // 9. Validación post-cálculo: cascada interna M7 (Viento > Dragón > Coloso > Elefante)
     for (let i = 1; i < 4; i++) {
         if (qM7[i] === 0) continue;
-        // Buscar el tipo anterior con unidades
         let j = i - 1;
         while (j >= 0 && qM7[j] === 0) j--;
-
         let prevHealth = (j >= 0)
             ? qM7[j] * SALUD_BASE_M7[j] * multBestia
             : techoG9;
-
         let currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
         let guard = 0;
         while (currHealth >= prevHealth && qM7[i] >= 10 && guard < 100000) {
@@ -287,18 +304,20 @@ function generarMonstruos(dominio, techoG9, mults) {
             currHealth = qM7[i] * SALUD_BASE_M7[i] * multBestia;
             guard++;
         }
-        // Si quedó por debajo del mínimo, eliminar el tipo
-        if (qM7[i] < minM7[i]) qM7[i] = 0;
+        // Solo eliminar si es un M7 "válido" (índice < validCount) y quedó bajo el mínimo.
+        // Los sobrantes (índice >= validCount) se mantienen aunque no superen al M8.
+        if (i < validCount && qM7[i] < minM7[i]) qM7[i] = 0;
     }
 
-    // 10. Validación post-cálculo: M8 Kraken < M7 más débil con unidades
-    // (garantizado por minM7, pero validamos por si acaso)
+    // 10. Validación post-cálculo: M8 Kraken < M7 más débil con unidades.
+    // Solo aplicar a los M7 "válidos" (índices < validCount).
+    // Los sobrantes se aceptan explícitamente aunque no superen al M8.
     const saludM8KrakenActual = qM8[0] * 2010000 * multBestia;
-    for (let i = 3; i >= 0; i--) {
+    for (let i = validCount - 1; i >= 0; i--) {
         if (qM7[i] > 0) {
             const saludM7Actual = qM7[i] * SALUD_BASE_M7[i] * multBestia;
             if (saludM7Actual <= saludM8KrakenActual) {
-                qM7[i] = 0; // eliminar tipo inválido
+                qM7[i] = 0;
             }
         }
     }
