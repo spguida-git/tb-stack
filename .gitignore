@@ -56,3 +56,6 @@ yarn.lock
 dist/
 build/
 *.bkp*
+
+
+prompts/
