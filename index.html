@@ -55,15 +55,46 @@
                     <input type="number" id="bonus-normal" step="0.1" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
                 </div>
                 <div class="w-full">
-                    <label for="bonus-bestia" class="block text-sm font-medium mb-2 text-amber-600 dark:text-amber-300">
-                        <span data-i18n="bonus_bestia_label">Bonus salud monstruos/bestias (%)</span> <span class="text-red-500">*</span>
+                    <label for="bonus-monstruos" class="block text-sm font-medium mb-2 text-amber-600 dark:text-amber-300">
+                        <span data-i18n="bonus_monstruos_label">Bonus salud monstruos (%)</span> <span class="text-red-500">*</span>
                     </label>
-                    <input type="number" id="bonus-bestia" step="0.1" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
+                    <input type="number" id="bonus-monstruos" step="0.1" class="w-full min-w-0 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/50 outline-none transition">
+                </div>
+            </div>
+
+            <!-- Módulo catapultas -->
+            <div class="mt-4 p-4 rounded-lg bg-cyan-50 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="catapulta-toggle" class="w-4 h-4 accent-cyan-600">
+                        <span class="text-sm font-semibold text-cyan-700 dark:text-cyan-300" data-i18n="catapult_toggle_label">Usar catapultas</span>
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium mb-1 text-cyan-700 dark:text-cyan-300" data-i18n="catapult_scenario_label">Escenario catapultas</label>
+                        <div class="flex gap-4 pt-1">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="catapulta-c8" class="w-4 h-4 accent-cyan-600">
+                                <span class="text-sm text-gray-700 dark:text-gray-300" data-i18n="catapult_c8_label">C8 Catapulta</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="catapulta-c9" class="w-4 h-4 accent-cyan-600">
+                                <span class="text-sm text-gray-700 dark:text-gray-300" data-i18n="catapult_c9_label">C9 Catapulta</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="bonus-catapulta" class="block text-xs font-medium mb-1 text-cyan-700 dark:text-cyan-300">
+                            <span data-i18n="bonus_catapulta_label">Bonus catapultas (%)</span>
+                        </label>
+                        <input type="number" id="bonus-catapulta" step="0.1" class="w-full min-w-0 p-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-gray-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/50 outline-none transition">
+                    </div>
                 </div>
             </div>
 
             <p class="mt-4 text-xs text-gray-500 dark:text-gray-400 italic text-center" data-i18n="disclaimer">
-                Nota: Calculadora optimizada para tropas T8, T9 y monstruos de Nivel 7, 8 y 9. Los bonus de salud son configurables y se guardan en tu navegador.
+                Nota: Calculadora optimizada para tropas T8, T9, catapultas C8/C9 y monstruos de Nivel 7, 8 y 9. Los bonus de salud son configurables y se guardan en tu navegador.
             </p>
 
             <button onclick="generarStack()" class="mt-4 w-full bg-amber-500 hover:bg-amber-400 dark:bg-amber-600 dark:hover:bg-amber-500 text-gray-900 font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md dark:shadow-lg dark:shadow-amber-900/30 uppercase tracking-wider text-sm" data-i18n="calculate_button">
@@ -91,7 +122,7 @@
         <div class="bg-white/50 dark:bg-gray-800/50 p-5 sm:p-6 rounded-xl border border-gray-200 dark:border-gray-700/50 w-full mb-6">
             <h3 class="font-cinzel font-semibold text-amber-600 dark:text-amber-400 mb-2" data-i18n="summary_title">¿Cómo funciona el Stacking?</h3>
             <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed" data-i18n="summary_text">
-                El juego ataca al escuadrón con la mayor cantidad de salud total. Para proteger tus tropas más fuertes y hacer que las más débiles absorban el daño primero, esta calculadora ajusta las cantidades matemáticamente para forzar un orden de muerte específico. Además, optimiza los monstruos usando la salud de tu G9 Voladora como techo máximo para garantizar que mueran en el orden correcto (M7 > M8 > M9) antes de afectar a tus tropas.
+                El juego ataca al escuadrón con la mayor cantidad de salud total. Para proteger tus tropas más fuertes y hacer que las más débiles absorban el daño primero, esta calculadora ajusta las cantidades matemáticamente para forzar un orden de muerte específico. Además, optimiza los monstruos usando la salud de tu G9 Voladora como techo máximo para garantizar que mueran en el orden correcto (M7 > M8 > M9) antes de afectar a tus tropas. Las catapultas, si se activan, son el techo del stack y mueren primero.
             </p>
         </div>
     </div>
